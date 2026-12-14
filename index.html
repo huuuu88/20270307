@@ -407,6 +407,7 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
   background:var(--ink);color:var(--paper);font-size:13.5px;letter-spacing:.14em;transition:opacity .3s;
 }
 .primary:active{opacity:.85}
+.primary:disabled{opacity:.6}
 
 /* closing */
 .closing{padding:80px 36px 56px;text-align:center}
@@ -1293,15 +1294,34 @@ document.querySelectorAll('.stepper button').forEach(function(b){
   b.addEventListener('click',function(){count=Math.min(10,Math.max(1,count+(+b.getAttribute('data-d'))));$('rCount').textContent=count;});
 });
 function segVal(name){var b=document.querySelector('.seg[data-name="'+name+'"] .on');return b?b.getAttribute('data-v'):'';}
+// 구글 시트 Apps Script 웹 앱 주소 (rsvp-apps-script.gs 참고). 비어 있으면 화면에서만 처리합니다.
+var RSVP_URL='https://script.google.com/macros/s/AKfycbyGBIMpjHjkkiVD7U04oZWtusAbSmp2S7RbDZDwqNl5bQQHey4kIJLOAt7JSld1jyKMag/exec';
+var sending=false;
+function showDone(name,attend){
+  var m=$('doneMsg');m.textContent='';
+  var a=attend==='참석'
+    ? [name+' 님의 소중한 마음 잘 전해졌어요.','예식장에서 반갑게 뵙겠습니다.']
+    : [name+' 님, 마음 써 주셔서 감사합니다.','보내 주신 축복 오래 간직할게요.'];
+  m.appendChild(document.createTextNode(a[0]));m.appendChild(document.createElement('br'));m.appendChild(document.createTextNode(a[1]));
+  $('rsvpForm').hidden=true;$('rsvpDone').hidden=false;
+}
 $('rSubmit').addEventListener('click',function(){
+  if(sending) return;
   var name=$('rName').value.trim();
   if(!name){$('rErr').textContent='성함을 입력해 주세요.';$('rName').focus();return;}
+  $('rErr').textContent='';
   var attend=segVal('attend');
-  // 서버 없이 화면에서만 처리합니다 (응답은 저장되지 않음)
-  $('doneMsg').innerHTML=attend==='참석'
-    ? name+' 님의 소중한 마음 잘 전해졌어요.<br>예식장에서 반갑게 뵙겠습니다.'
-    : name+' 님, 마음 써 주셔서 감사합니다.<br>보내 주신 축복 오래 간직할게요.';
-  $('rsvpForm').hidden=true;$('rsvpDone').hidden=false;
+  if(!RSVP_URL){showDone(name,attend);return;}
+  var data={name:name,attend:attend,side:segVal('side'),count:count,meal:segVal('meal')};
+  var btn=$('rSubmit'),label=btn.textContent;
+  sending=true;btn.disabled=true;btn.textContent='전달하는 중…';
+  var ctl=window.AbortController?new AbortController():null;
+  var timer=setTimeout(function(){if(ctl) ctl.abort();},15000);
+  // text/plain + no-cors: Apps Script는 CORS 응답을 주지 않으므로 '보내기'만 하고 응답 본문은 읽지 않습니다
+  fetch(RSVP_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})
+    .then(function(){showDone(name,attend);})
+    .catch(function(){$('rErr').textContent='전달하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';})
+    .then(function(){clearTimeout(timer);sending=false;btn.disabled=false;btn.textContent=label;});
 });
 
 /* ---------- music box (Web Audio, no files) ---------- */
