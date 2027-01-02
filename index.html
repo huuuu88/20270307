@@ -431,6 +431,25 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
 .rsvp-box{position:relative;margin-top:34px;padding:38px 26px 30px;border:1px solid var(--line);text-align:center}
 .rsvp-box::before{content:"";position:absolute;inset:5px;border:1px solid rgba(154,117,52,.3);pointer-events:none}
 .rsvp-box p{font-size:13.5px;line-height:2;color:var(--text)}
+/* guestbook */
+.gb-form{margin-top:32px;padding:24px 20px;border:1px solid var(--line);background:rgba(255,255,255,.34)}
+.gb-form input,.gb-form textarea{
+  width:100%;padding:12px 14px;border:1px solid rgba(56,67,42,.26);background:rgba(255,255,255,.62);
+  font:400 13.5px/1.6 var(--serif-kr);color:var(--ink);border-radius:0;appearance:none;resize:none;
+}
+.gb-form input:focus,.gb-form textarea:focus{outline:none;border-color:var(--ink)}
+.gb-form textarea{margin-top:10px;min-height:84px}
+.gb-form .gb-err{margin-top:8px;font-size:12px;color:#8e3422;min-height:1em;text-align:left}
+.gb-form .primary{width:100%;margin-top:10px;height:46px}
+.gb-list{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.gb-item{padding:16px 18px;border:1px solid var(--line);background:rgba(255,255,255,.32);text-align:left}
+.gb-item-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gb-item-h b{font-weight:400;font-size:13.5px;letter-spacing:.06em;color:var(--ink)}
+.gb-item-h time{font:400 11px/1 var(--serif-en);letter-spacing:.1em;color:var(--ink3);font-feature-settings:"lnum"}
+.gb-item p{margin-top:8px;font-size:13px;line-height:1.75;color:var(--text);white-space:pre-wrap;word-break:break-word}
+.gb-empty{padding:28px 16px;text-align:center;font-size:12.5px;color:var(--ink3);border:1px dashed var(--line)}
+.gb-more{width:100%;margin-top:12px;padding:12px;border:1px solid rgba(56,67,42,.26);font-size:12.5px;letter-spacing:.12em;color:var(--ink2)}
+.gb-more[hidden]{display:none}
 .primary{
   display:flex;align-items:center;justify-content:center;width:100%;height:50px;margin-top:26px;
   background:var(--ink);color:var(--paper);font-size:13.5px;letter-spacing:.14em;transition:opacity .3s;
@@ -847,9 +866,24 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
       </div>
     </section>
 
-    <!-- 05 rsvp -->
+    <!-- 06 guestbook -->
     <section class="sec reveal" style="padding-top:74px">
-      <header class="sec-head r"><span class="no foil">06</span><span class="ln"></span><span>R.S.V.P</span></header>
+      <header class="sec-head r"><span class="no foil">06</span><span class="ln"></span><span>Guestbook</span></header>
+      <h2 class="sec-title r">축하 방명록</h2>
+      <p class="lead r">원하시는 닉네임으로 따뜻한 축하의 한마디를 남겨 주세요.</p>
+      <div class="gb-form r">
+        <input id="gbName" type="text" maxlength="20" placeholder="닉네임 (예: 대학동기 민수)" autocomplete="off">
+        <textarea id="gbMsg" maxlength="200" placeholder="두 사람의 새로운 시작을 축하해 주세요 (200자 이내)"></textarea>
+        <p class="gb-err" id="gbErr" role="alert"></p>
+        <button type="button" class="primary" id="gbSubmit">축하 글 남기기</button>
+      </div>
+      <div class="gb-list r" id="gbList"><p class="gb-empty">첫 번째 축하 메시지를 남겨 주세요.</p></div>
+      <button type="button" class="gb-more" id="gbMore" hidden>방명록 더보기</button>
+    </section>
+
+    <!-- 07 rsvp -->
+    <section class="sec reveal" style="padding-top:74px">
+      <header class="sec-head r"><span class="no foil">07</span><span class="ln"></span><span>R.S.V.P</span></header>
       <h2 class="sec-title r">참석 여부 전달</h2>
       <div class="rsvp-box r">
         <p>원활한 예식 준비를 위해<br>참석 여부를 미리 알려 주시면<br>정성껏 준비하겠습니다.</p>
@@ -877,6 +911,7 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
 </div>
 
 <!-- music -->
+<audio id="bgmAudio" src="bgm.mp3" loop preload="auto" playsinline></audio>
 <button type="button" class="bgm" id="bgm" aria-label="배경음악 켜기" aria-pressed="false">
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#38432a" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
     <path d="M9.5 17.5V6l9.5-2v11.5"/>
@@ -1381,77 +1416,139 @@ $('rSubmit').addEventListener('click',function(){
     .then(function(){clearTimeout(timer);sending=false;btn.disabled=false;btn.textContent=label;});
 });
 
+/* ---------- guestbook ---------- */
+(function(){
+  var STORAGE_KEY='wedding_gb_20270307';
+  var listEl=$('gbList'),moreBtn=$('gbMore'),nameEl=$('gbName'),msgEl=$('gbMsg'),errEl=$('gbErr'),subBtn=$('gbSubmit');
+  var items=[],shown=5,posting=false;
+
+  function loadLocal(){
+    try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');}catch(e){return [];}
+  }
+  function saveLocal(arr){
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(arr.slice(0,100)));}catch(e){}
+  }
+  function todayStr(){
+    var d=new Date(),m=d.getMonth()+1,day=d.getDate();
+    return d.getFullYear()+'.'+(m<10?'0'+m:m)+'.'+(day<10?'0'+day:day);
+  }
+  function render(){
+    listEl.textContent='';
+    if(!items.length){
+      var emp=document.createElement('p');emp.className='gb-empty';emp.textContent='첫 번째 축하 메시지를 남겨 주세요.';
+      listEl.appendChild(emp);moreBtn.hidden=true;return;
+    }
+    var view=items.slice(0,shown);
+    view.forEach(function(it){
+      var card=document.createElement('article');card.className='gb-item';
+      var head=document.createElement('div');head.className='gb-item-h';
+      var b=document.createElement('b');b.textContent=it.name;
+      var t=document.createElement('time');t.textContent=it.date||'';
+      head.appendChild(b);head.appendChild(t);
+      var p=document.createElement('p');p.textContent=it.message;
+      card.appendChild(head);card.appendChild(p);
+      listEl.appendChild(card);
+    });
+    moreBtn.hidden=items.length<=shown;
+  }
+  moreBtn.addEventListener('click',function(){shown+=10;render();});
+
+  items=loadLocal();render();
+  if(RSVP_URL){
+    fetch(RSVP_URL+'?type=guestbook')
+      .then(function(r){return r.json();})
+      .then(function(res){
+        if(res&&Array.isArray(res.list)&&res.list.length){
+          items=res.list;saveLocal(items);render();
+        }
+      }).catch(function(){});
+  }
+
+  subBtn.addEventListener('click',function(){
+    if(posting) return;
+    var name=nameEl.value.trim(),msg=msgEl.value.trim();
+    if(!name){errEl.textContent='닉네임을 입력해 주세요.';nameEl.focus();return;}
+    if(!msg){errEl.textContent='축하 메시지를 입력해 주세요.';msgEl.focus();return;}
+    errEl.textContent='';
+    var entry={name:name,message:msg,date:todayStr()};
+    items.unshift(entry);saveLocal(items);render();
+    nameEl.value='';msgEl.value='';
+    if(!RSVP_URL){toast('축하 글이 등록되었어요');return;}
+    posting=true;subBtn.disabled=true;subBtn.textContent='남기는 중…';
+    fetch(RSVP_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'guestbook',name:name,message:msg})})
+      .then(function(){toast('축하 글이 등록되었어요');})
+      .catch(function(){toast('화면에 등록되었어요');})
+      .then(function(){posting=false;subBtn.disabled=false;subBtn.textContent='축하 글 남기기';});
+  });
+})();
+
 /* ---------- background music (bgm.mp3) ---------- */
 var Music=(function(){
-  var audio=new Audio('bgm.mp3');
-  audio.loop=true;audio.preload='auto';audio.playsInline=true;
-  var on=false,fadeTimer=null;
-  function fadeTo(target,ms,done){
-    if(fadeTimer){clearInterval(fadeTimer);fadeTimer=null;}
-    var start=audio.volume,steps=16,step=0;
-    fadeTimer=setInterval(function(){
-      step++;
-      var v=start+(target-start)*(step/steps);
-      try{audio.volume=Math.max(0,Math.min(1,v));}catch(e){}
-      if(step>=steps){clearInterval(fadeTimer);fadeTimer=null;if(done) done();}
-    },Math.max(16,Math.round(ms/steps)));
-  }
+  var audio=$('bgmAudio');
+  audio.volume=0.85;
+  var on=false,starting=false;
   function play(cb){
-    if(on){if(cb) cb(true);return true;}
-    try{audio.volume=0;}catch(e){}
+    if(on||starting){if(on&&cb) cb(true);return;}
+    starting=true;
+    try{audio.volume=0.85;}catch(e){}
     var p=audio.play();
     if(p&&typeof p.then==='function'){
       p.then(function(){
-        on=true;fadeTo(.85,700);
+        starting=false;on=true;
         if(cb) cb(true);
       }).catch(function(){
-        on=false;
+        starting=false;on=false;
         if(cb) cb(false);
       });
     }else{
-      on=true;fadeTo(.85,700);
-      if(cb) cb(true);
+      starting=false;on=!audio.paused;
+      if(cb) cb(on);
     }
-    return true;
   }
   function pause(cb){
-    on=false;
-    fadeTo(0,450,function(){if(!on) audio.pause();});
+    starting=false;on=false;
+    audio.pause();
     if(cb) cb(false);
-    return false;
   }
+  audio.addEventListener('play',function(){on=true;syncBgm(true);});
+  audio.addEventListener('pause',function(){on=false;syncBgm(false);});
   document.addEventListener('visibilitychange',function(){
-    if(document.hidden&&on){audio.pause();on=false;syncBgm(false);}
+    if(document.hidden&&on){pause(syncBgm);}
   });
   return {
     isOn:function(){return on;},
-    start:function(cb){return play(cb);},
-    toggle:function(cb){return on?pause(cb):play(cb);}
+    start:function(cb){play(cb);},
+    toggle:function(cb){if(on||!audio.paused) pause(cb); else play(cb);}
   };
 })();
-var bgm=$('bgm'),bgmManual=false,bgmAutoDone=false;
+var bgm=$('bgm'),bgmManual=false,bgmStarted=false;
 function syncBgm(on){
   bgm.classList.toggle('on',on);
   bgm.setAttribute('aria-pressed',on);
   bgm.setAttribute('aria-label',on?'배경음악 끄기':'배경음악 켜기');
 }
-function autoStartBgm(e){
-  if(bgmManual||bgmAutoDone||(e&&e.target&&e.target.closest&&e.target.closest('#bgm'))) return;
-  Music.start(function(ok){
-    syncBgm(ok);
-    if(ok){
-      bgmAutoDone=true;
-      ['pointerdown','touchstart','click'].forEach(function(ev){document.removeEventListener(ev,autoStartBgm);});
-    }
+function removeAutoBgmListeners(){
+  ['touchstart','touchend','pointerdown','click'].forEach(function(ev){
+    document.removeEventListener(ev,autoStartBgm,true);
   });
 }
-['pointerdown','touchstart','click'].forEach(function(ev){
-  document.addEventListener(ev,autoStartBgm);
+function autoStartBgm(e){
+  if(bgmManual||bgmStarted) return;
+  if(e&&e.target&&e.target.closest&&e.target.closest('#bgm')) return;
+  Music.start(function(ok){
+    syncBgm(ok);
+    if(ok){bgmStarted=true;removeAutoBgmListeners();}
+  });
+}
+['touchstart','touchend','pointerdown','click'].forEach(function(ev){
+  document.addEventListener(ev,autoStartBgm,true);
 });
-// 페이지 열리자마자 즉시 자동 재생 시도 (브라우저가 차단하면 첫 터치 시 자동 재생)
+// 페이지 진입 즉시 재생 시도 (모바일 정책으로 막히면 첫 터치 시 즉시 재생)
 autoStartBgm();
-bgm.addEventListener('click',function(){
+bgm.addEventListener('click',function(e){
+  e.stopPropagation();
   bgmManual=true;
+  removeAutoBgmListeners();
   Music.toggle(syncBgm);
 });
 
