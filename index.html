@@ -154,6 +154,7 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
   content:"";position:absolute;inset:6px;border:1px solid rgba(154,117,52,.45);pointer-events:none;z-index:2;
 }
 .card .cover-core{position:absolute;margin:0;transform-origin:0 0}
+.card .cover-core .photo img{transform:none}
 
 .pocket{inset:0;z-index:3;pointer-events:none}
 .pocket .sides{position:absolute;inset:0;filter:drop-shadow(0 -1px 1.5px rgba(20,24,8,.22))}
@@ -391,7 +392,7 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
 /* location */
 .venue-name{margin-top:36px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
 .venue-name h3{font-weight:400;font-size:25px;letter-spacing:.06em;line-height:1.3}
-.venue-name .fl{font:italic 400 52px/.8 var(--serif-en)}
+.venue-name .fl{font:500 40px/1 var(--serif-en);font-style:normal;font-feature-settings:"lnum";letter-spacing:.04em}
 .venue-en{margin-top:10px;font:italic 400 16px/1.4 var(--serif-en);color:var(--ink3)}
 .addr{margin-top:22px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:13.3px;line-height:1.75;color:var(--text)}
 .mini-btn{flex:none;font-size:11.5px;letter-spacing:.06em;padding:7px 11px;border:1px solid rgba(56,67,42,.32);transition:background .3s,color .3s}
@@ -746,7 +747,6 @@ svg.draw.fast path{transition-duration:1.4s, .8s}
         <h3>이룸웨딩컨벤션</h3>
         <span class="fl foil">5F</span>
       </div>
-      <p class="venue-en r">Jaram Bldg. 78, Mapo-daero, Seoul</p>
       <div class="addr r">
         <span>서울특별시 마포구 마포대로 78<br>경찰공제회 자람빌딩 5층</span>
         <button type="button" class="mini-btn" id="copyAddr">주소 복사</button>
@@ -1480,6 +1480,8 @@ function autoStartBgm(e){
 ['pointerdown','touchstart','click'].forEach(function(ev){
   document.addEventListener(ev,autoStartBgm);
 });
+// 페이지 열리자마자 즉시 자동 재생 시도 (브라우저가 차단하면 첫 터치 시 자동 재생)
+autoStartBgm();
 bgm.addEventListener('click',function(){
   bgmManual=true;
   Music.toggle(syncBgm);
@@ -1511,7 +1513,7 @@ function layoutCard(){
     cardCore.querySelectorAll('.corner').forEach(function(svg){makeDrawable(svg,.8);});
   }
   var w=core.offsetWidth,h=core.offsetHeight,cw=card.clientWidth,ch=card.clientHeight;
-  var k=Math.max(cw/w,ch/h);
+  var k=Math.min(cw*.88/w,ch*.88/h);
   cardCore.style.width=w+'px';
   cardCore.style.height=h+'px';
   cardCore.style.left=F((cw-w*k)/2)+'px';
